@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shajalal Hossain Sohan | Video Editor</title>
+    <meta name="description" content="Short-form video editor specializing in CapCut PC, retention-focused pacing, sound design and cinematic color grading.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #08080c;
+            --text-color: #f4f4f6;
+            --muted-text: #9aa0ad;
+            --accent-color: #ff3d00;
+            --accent-2: #ff7a45;
+            --card-bg: #12121a;
+            --border-color: rgba(255,255,255,0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            line-height: 1.6;
+            cursor: none;
+        }
+
+        #scroll-progress {
+            position: fixed; top: 0; left: 0; width: 0%; height: 3px;
+            background: linear-gradient(90deg, var(--accent-color), var(--accent-2));
+            z-index: 9999;
+        }
+
+        .cursor-dot, .cursor-outline {
+            position: fixed; top: 0; left: 0; border-radius: 50%;
+            pointer-events: none; z-index: 9998; transform: translate(-50%, -50%);
+            transition: opacity 0.3s;
+        }
+        .cursor-dot { width: 8px; height: 8px; background-color: var(--accent-color); }
+        .cursor-outline {
+            width: 40px; height: 40px; border: 2px solid rgba(255,255,255,0.4);
+            transition: width 0.3s, height 0.3s, background-color 0.3s, border-color 0.3s;
+        }
+        .cursor-outline.hovered {
+            width: 60px; height: 60px; background-color: rgba(255, 61, 0, 0.12); border-color: transparent;
+        }
+
+        .grain-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 9997; opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        section { padding: 110px 10% 80px; scroll-margin-top: 70px; position: relative; z-index: 2; }
+
+        header {
+            position: fixed; top: 0; width: 100%; padding: 18px 10%;
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(8,8,12,0.6); backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border-color); z-index: 1000;
+        }
+        .logo { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 1.5rem; color: var(--text-color); text-decoration: none; letter-spacing: -1px; }
+        .logo span { color: var(--accent-color); }
+        nav a {
+            text-decoration: none; color: var(--muted-text); margin-left: 30px;
+            font-family: 'Sora', sans-serif; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 1px; font-size: 0.82rem; transition: color 0.3s;
+        }
+        nav a:hover { color: var(--accent-color); }
+
+        /* --- Hero with 3D canvas --- */
+        #home {
+            min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+            padding: 140px 10% 80px; position: relative; overflow: hidden;
+        }
+        #hero-canvas {
+            position: absolute; inset: 0; z-index: 0; pointer-events: none;
+        }
+        .hero-inner { position: relative; z-index: 2; pointer-events: none; }
+        .hero-inner a, .hero-inner .hero-btn { pointer-events: auto; }
+        .hero-tag { color: var(--accent-color); font-family: 'Sora', sans-serif; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 20px; display: block; font-size: 0.85rem; }
+        .hero-title { font-family: 'Sora', sans-serif; font-size: clamp(2.6rem, 8vw, 6.2rem); line-height: 0.95; font-weight: 800; letter-spacing: -3px; margin-bottom: 30px; text-shadow: 0 0 60px rgba(0,0,0,0.5); }
+        .hero-title .outline { -webkit-text-stroke: 2px var(--text-color); color: transparent; }
+        .hero-title .solid { background: linear-gradient(120deg, #fff, #ffd7c2); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero-subtitle { max-width: 620px; font-size: 1.12rem; color: var(--muted-text); border-left: 4px solid var(--accent-color); padding-left: 20px; margin-bottom: 40px; }
+        .hero-ctas { display: flex; gap: 20px; flex-wrap: wrap; }
+        .hero-btn { padding: 16px 36px; border-radius: 50px; font-family: 'Sora', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; font-size: 0.85rem; text-decoration: none; transition: all 0.3s; }
+        .hero-btn.primary { background: var(--text-color); color: #0a0a0a; }
+        .hero-btn.primary:hover { background: var(--accent-color); color: #fff; }
+        .hero-btn.secondary { border: 1.5px solid var(--border-color); color: var(--text-color); }
+        .hero-btn.secondary:hover { border-color: var(--accent-color); color: var(--accent-color); }
+        .scroll-hint { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 2; color: var(--muted-text); font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; animation: bounce 2s infinite; }
+        @keyframes bounce { 0%,100% { transform: translate(-50%,0); } 50% { transform: translate(-50%,10px); } }
+
+        .marquee-container { background: var(--text-color); color: var(--bg-color); padding: 20px 0; overflow: hidden; white-space: nowrap; position: relative; z-index: 2; transform: rotate(-1.2deg); margin: 20px 0 60px; }
+        .marquee-track { display: inline-block; animation: marquee 22s linear infinite; font-family: 'Sora', sans-serif; font-size: 1.6rem; font-weight: 700; text-transform: uppercase; }
+        .marquee-track span { margin: 0 30px; color: var(--accent-color); }
+        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+        .section-header { margin-bottom: 50px; display: flex; align-items: center; gap: 20px; }
+        .section-header h2 { font-family: 'Sora', sans-serif; font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 700; text-transform: uppercase; letter-spacing: -1px; }
+        .section-header .line { flex-grow: 1; height: 1px; background-color: var(--border-color); }
+        .section-intro { max-width: 640px; color: var(--muted-text); margin-top: -35px; margin-bottom: 50px; font-size: 1.02rem; }
+
+        .status-banner {
+            display: flex; align-items: center; gap: 14px; background: var(--card-bg);
+            border: 1px solid var(--border-color); border-left: 4px solid var(--accent-color);
+            padding: 22px 28px; border-radius: 10px; margin-bottom: 50px;
+        }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-color); flex-shrink: 0; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+        .status-banner p { color: var(--text-color); font-size: 0.95rem; }
+        .status-banner strong { font-family: 'Sora', sans-serif; }
+
+        .process-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 26px; }
+        .process-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 34px 28px; transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s; box-shadow: 0 10px 30px -18px rgba(0,0,0,0.5); }
+        .process-card:hover { border-color: var(--accent-color); box-shadow: 0 25px 50px -15px rgba(255,61,0,0.3); transform: translateY(-4px); }
+        .process-num { font-family: 'Sora', sans-serif; font-weight: 800; font-size: 0.8rem; color: var(--accent-color); letter-spacing: 1px; margin-bottom: 14px; display: block; }
+        .process-card h3 { font-family: 'Sora', sans-serif; font-size: 1.25rem; margin-bottom: 10px; }
+        .process-card p { color: var(--muted-text); font-size: 0.94rem; }
+
+        .about-container { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 70px; align-items: center; }
+        .about-image-wrapper { position: relative; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px -10px rgba(0,0,0,0.7); border: 1px solid var(--border-color); }
+        .about-img { width: 100%; height: auto; display: block; filter: grayscale(20%); transition: filter 0.4s, transform 0.4s; }
+        .about-image-wrapper:hover .about-img { filter: grayscale(0%); transform: scale(1.03); }
+        .about-content h3 { font-family: 'Sora', sans-serif; font-size: 2.2rem; margin-bottom: 5px; line-height: 1.1; }
+        .about-role { color: var(--accent-color); font-family: 'Sora', sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: 0.88rem; display: block; margin-bottom: 26px; }
+        .about-content p { color: var(--muted-text); font-size: 1.03rem; margin-bottom: 18px; line-height: 1.75; }
+        .about-content strong { color: var(--text-color); }
+        .about-tags { display: flex; gap: 14px; margin-top: 28px; flex-wrap: wrap; }
+        .about-tag { background: var(--card-bg); border: 1px solid var(--border-color); padding: 8px 18px; border-radius: 50px; font-size: 0.83rem; font-weight: 600; color: var(--text-color); transition: all 0.3s; }
+        .about-tag:hover { border-color: var(--accent-color); color: var(--accent-color); transform: translateY(-2px); }
+
+        #brands { padding: 60px 0; overflow: hidden; }
+        .brand-marquee-wrapper { overflow: hidden; position: relative; width: 100%; }
+        .brand-marquee-wrapper::before, .brand-marquee-wrapper::after { content: ''; position: absolute; top: 0; width: 150px; height: 100%; z-index: 3; pointer-events: none; }
+        .brand-marquee-wrapper::before { left: 0; background: linear-gradient(to right, var(--bg-color), transparent); }
+        .brand-marquee-wrapper::after { right: 0; background: linear-gradient(to left, var(--bg-color), transparent); }
+        .brand-track { display: flex; gap: 36px; width: max-content; animation: brand-scroll 28s linear infinite; }
+        .brand-box {
+            min-width: 230px; height: 100px; background: var(--card-bg); border: 1.5px dashed var(--border-color);
+            display: flex; align-items: center; justify-content: center; font-family: 'Sora', sans-serif;
+            font-weight: 700; font-size: 0.95rem; color: #5a6070; border-radius: 12px; transition: all 0.35s ease;
+            text-transform: uppercase; letter-spacing: 1px; text-align: center; padding: 12px;
+        }
+        .brand-box:hover { border-color: var(--accent-color); color: var(--accent-color); border-style: solid; transform: scale(1.05); }
+        @keyframes brand-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+        .brand-box.real-brand { border-style: solid; border-color: var(--border-color); padding: 16px; background: #fff; }
+        .brand-box.real-brand img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .brands-subtext { text-align: center; margin-top: 32px; color: var(--muted-text); font-size: 0.88rem; }
+
+        #stats { padding: 60px 10%; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); background: var(--card-bg); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 40px; text-align: center; }
+        .stat-item h3 { font-family: 'Sora', sans-serif; font-size: 3.2rem; font-weight: 800; color: var(--text-color); line-height: 1; margin-bottom: 10px; }
+        .stat-item h3 span { color: var(--accent-color); }
+        .stat-item p { color: var(--muted-text); text-transform: uppercase; letter-spacing: 1px; font-size: 0.78rem; font-weight: 600; }
+        .stats-note { text-align: center; color: var(--muted-text); font-size: 0.84rem; margin-top: 28px; max-width: 480px; margin-left: auto; margin-right: auto; }
+
+        .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px; align-items: stretch; }
+        .pricing-card { background: var(--card-bg); border: 1px solid var(--border-color); padding: 38px 28px; border-radius: 16px; position: relative; transition: transform 0.35s, box-shadow 0.35s, border-color 0.35s; box-shadow: 0 10px 30px -15px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+        .pricing-card:hover { transform: translateY(-8px); box-shadow: 0 20px 40px -10px rgba(0,0,0,0.6); border-color: rgba(255,255,255,0.2); }
+        .pricing-card.featured { border: 2px solid var(--text-color); background: linear-gradient(160deg, #16161f, #0c0c12); transform: scale(1.03); }
+        .pricing-card.featured:hover { transform: scale(1.03) translateY(-8px); border-color: var(--accent-color); }
+        .pricing-card.featured .price { color: var(--accent-color); }
+        .pricing-card.featured .btn-pricing { background-color: var(--accent-color); color: #fff; }
+        .pricing-card.featured .btn-pricing:hover { background-color: #fff; color: var(--accent-color); }
+        .badge { position: absolute; top: 20px; right: 20px; background: var(--accent-color); color: #fff; padding: 5px 14px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; border-radius: 20px; }
+        .pricing-card h3 { font-family: 'Sora', sans-serif; font-size: 1.4rem; margin-bottom: 8px; text-transform: uppercase; }
+        .price { font-family: 'Sora', sans-serif; font-size: 2.6rem; font-weight: 800; margin-bottom: 18px; }
+        .price span { font-size: 0.95rem; font-weight: 400; color: var(--muted-text); }
+        .pricing-card ul { list-style: none; margin-bottom: 28px; flex-grow: 1; }
+        .pricing-card li { margin-bottom: 11px; padding-left: 24px; position: relative; color: var(--muted-text); font-size: 0.93rem; }
+        .pricing-card li::before { content: '✦'; position: absolute; left: 0; color: var(--accent-color); }
+        .btn-pricing { display: block; text-align: center; padding: 14px; background-color: var(--text-color); color: #0a0a0a; text-decoration: none; border-radius: 50px; font-family: 'Sora', sans-serif; font-weight: 700; text-transform: uppercase; font-size: 0.85rem; transition: all 0.3s; }
+        .btn-pricing:hover { transform: scale(1.03); background-color: var(--accent-color); color: #fff; }
+        .pricing-note { text-align: center; margin-top: 32px; color: var(--muted-text); font-size: 0.88rem; }
+
+        #contact { text-align: center; }
+        .contact-cta { font-family: 'Sora', sans-serif; font-size: clamp(2.2rem, 6.5vw, 4.6rem); font-weight: 800; margin-bottom: 28px; line-height: 1; letter-spacing: -2px; }
+        .contact-cta span { color: var(--accent-color); }
+        .contact-intro { color: var(--muted-text); max-width: 520px; margin: 0 auto 38px; }
+        .magnetic-wrap { display: inline-block; }
+        .contact-btn { display: inline-block; padding: 18px 48px; background-color: var(--text-color); color: #0a0a0a; text-decoration: none; font-family: 'Sora', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; border-radius: 50px; transition: background-color 0.3s, color 0.3s; }
+        .contact-btn:hover { background-color: var(--accent-color); color: #fff; }
+        .direct-contact { display: flex; justify-content: center; gap: 40px; margin-top: 55px; flex-wrap: wrap; }
+        .contact-item { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .contact-item a { color: var(--text-color); text-decoration: none; font-family: 'Sora', sans-serif; font-weight: 600; transition: color 0.3s; font-size: 0.95rem; }
+        .contact-item a:hover { color: var(--accent-color); }
+        .contact-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted-text); }
+
+        footer { background: #050508; color: #8a90a0; padding: 36px 10%; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; border-top: 1px solid var(--border-color); }
+        .footer-socials a { color: #fff; text-decoration: none; margin-left: 20px; transition: color 0.3s; font-weight: 600; font-size: 0.9rem; }
+        .footer-socials a:hover { color: var(--accent-color); }
+
+        @media (max-width: 768px) {
+            body { cursor: auto; }
+            .cursor-dot, .cursor-outline { display: none; }
+            .about-container { grid-template-columns: 1fr; gap: 36px; }
+            nav a { margin-left: 14px; font-size: 0.66rem; }
+            footer { flex-direction: column; gap: 18px; text-align: center; }
+            .marquee-track { font-size: 1.05rem; }
+            .pricing-card.featured { transform: scale(1); }
+            .pricing-card.featured:hover { transform: translateY(-8px); }
+            section { padding: 95px 6% 55px; }
+            .scroll-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scroll-progress"></div>
+    <div class="grain-overlay"></div>
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+
+    <header>
+        <a href="#home" class="logo">SOHAN<span>.</span></a>
+        <nav>
+            <a href="#home">Home</a>
+            <a href="#portfolio">Work</a>
+            <a href="#about">About</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#contact">Contact</a>
+        </nav>
+    </header>
+
+    <!-- Hero with real 3D canvas -->
+    <section id="home">
+        <canvas id="hero-canvas"></canvas>
+        <div class="hero-inner">
+            <span class="hero-tag">Video Editor · CapCut PC Specialist</span>
+            <h1 class="hero-title">
+                <span class="hero-word solid">BUILT</span> <span class="hero-word solid">FOR</span><br>
+                <span class="hero-word outline">RETENTION.</span>
+            </h1>
+            <p class="hero-subtitle">
+                I edit short-form video with the same discipline I bring to mechanical systems — every cut, sound cue, and transition serves one job: keep the viewer watching.
+            </p>
+            <div class="hero-ctas">
+                <a href="#contact" class="hero-btn primary">Start a Project</a>
+                <a href="#portfolio" class="hero-btn secondary">See My Process</a>
+            </div>
+        </div>
+        <div class="scroll-hint">Scroll</div>
+    </section>
+
+    <div class="marquee-container">
+        <div class="marquee-track">
+            CAPCUT PC <span>★</span> HIGH RETENTION <span>★</span> CINEMATIC COLOR <span>★</span> SOUND DESIGN <span>★</span> CAPCUT PC <span>★</span> HIGH RETENTION <span>★</span> CINEMATIC COLOR <span>★</span> SOUND DESIGN <span>★</span>
+        </div>
+    </div>
+
+    <!-- Process -->
+    <section id="portfolio">
+        <div class="section-header">
+            <h2>The Process</h2>
+            <div class="line"></div>
+        </div>
+        <p class="section-intro">I'm early in my client-facing journey, so instead of padding this page with stock samples, here's exactly how I approach every edit.</p>
+
+        <div class="status-banner">
+            <div class="status-dot"></div>
+            <p><strong>Portfolio in progress:</strong> first client edits are being finished now and will be posted here as they're delivered. Want to see a real sample before booking? Message me directly.</p>
+        </div>
+
+        <div class="process-grid">
+            <div class="process-card tilt-effect">
+                <span class="process-num">STEP 01</span>
+                <h3>Structure the Hook</h3>
+                <p>Every edit starts with the first 2 seconds. I map the pacing before touching a single clip so the retention curve is designed, not accidental.</p>
+            </div>
+            <div class="process-card tilt-effect">
+                <span class="process-num">STEP 02</span>
+                <h3>Cut for Rhythm</h3>
+                <p>Assembly happens in CapCut PC with tight, intentional pacing — no dead frames, no filler transitions, just momentum.</p>
+            </div>
+            <div class="process-card tilt-effect">
+                <span class="process-num">STEP 03</span>
+                <h3>Sound &amp; Color</h3>
+                <p>SFX layering, music sync, and a color pass tie the edit together so it feels finished, not just cut.</p>
+            </div>
+            <div class="process-card tilt-effect">
+                <span class="process-num">STEP 04</span>
+                <h3>Deliver &amp; Iterate</h3>
+                <p>Fast turnaround and revisions based on real feedback — I'd rather over-communicate than guess.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- About -->
+    <section id="about">
+        <div class="section-header">
+            <h2>About</h2>
+            <div class="line"></div>
+        </div>
+        <div class="about-container">
+            <div class="about-image-wrapper tilt-effect">
+                <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 700'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff3d00'/%3E%3Cstop offset='1' stop-color='%23ff7a45'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='600' height='700' fill='%2312121a'/%3E%3Ccircle cx='300' cy='280' r='150' fill='url(%23g)' opacity='0.9'/%3E%3Ccircle cx='300' cy='300' r='130' fill='%2312121a'/%3E%3Ctext x='300' y='330' font-family='Sora,Arial' font-size='120' font-weight='800' fill='%23ff3d00' text-anchor='middle'%3ES%3C/text%3E%3Ctext x='300' y='560' font-family='Sora,Arial' font-size='28' fill='%23f4f4f6' text-anchor='middle'%3EVIDEO EDITOR%3C/text%3E%3C/svg%3E" alt="Shajalal Hossain Sohan" class="about-img">
+            </div>
+            <div class="about-content">
+                <h3>Shajalal Hossain Sohan</h3>
+                <span class="about-role">Video Editor</span>
+
+                <p>I study Mechanical Engineering by day and edit video by night — and the discipline carries over. I treat every video like a system: pacing is the engine, sound design is the fuel, color grading is the finish. If one part is off, the whole thing underperforms.</p>
+                <p>I work primarily in <strong>CapCut PC</strong>, focused on short-form content built to hold attention from the first second. I'm building this business from the ground up — transparently, without inflating results I haven't earned yet.</p>
+                <p>If you're an early-stage creator or business looking for someone who'll treat your content like it matters, I'd like to work with you.</p>
+
+                <div class="about-tags">
+                    <span class="about-tag">Short-Form Editing</span>
+                    <span class="about-tag">Pacing &amp; Retention</span>
+                    <span class="about-tag">Sound Design</span>
+                    <span class="about-tag">CapCut PC</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Brand Marquee -->
+    <section id="brands">
+        <div class="section-header" style="padding: 0 10%;">
+            <h2>Trusted By</h2>
+            <div class="line"></div>
+        </div>
+        <div class="brand-marquee-wrapper">
+            <div class="brand-track">
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+                <div class="brand-box">Your Brand Here</div>
+            </div>
+        </div>
+        <p class="brands-subtext">Slots open. This row fills in as I take on more client work.</p>
+    </section>
+
+    <!-- Stats -->
+    <section id="stats">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <h3 class="counter" data-target="0">0<span>%</span></h3>
+                <p>Success Rate</p>
+            </div>
+            <div class="stat-item">
+                <h3 class="counter" data-target="1">0</h3>
+                <p>Clients Worked With</p>
+            </div>
+            <div class="stat-item">
+                <h3 class="counter" data-target="1">0</h3>
+                <p>Year Experience</p>
+            </div>
+            <div class="stat-item">
+                <h3 class="counter" data-target="0">0</h3>
+                <p>Reviews</p>
+            </div>
+        </div>
+        <p class="stats-note">Day one, and I'm not hiding it. These numbers move the moment real client work starts — check back soon.</p>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing">
+        <div class="section-header">
+            <h2>Pricing</h2>
+            <div class="line"></div>
+        </div>
+        <div class="pricing-grid">
+            <div class="pricing-card tilt-effect">
+                <h3>Starter</h3>
+                <div class="price">$15<span>/video</span></div>
+                <ul>
+                    <li>Up to 60 seconds</li>
+                    <li>Clean cuts &amp; transitions</li>
+                    <li>Auto captions</li>
+                    <li>Music sync</li>
+                    <li>2-day delivery</li>
+                </ul>
+                <a href="https://wa.me/8801823642036" class="btn-pricing" target="_blank" rel="noopener">Get Started</a>
+            </div>
+            <div class="pricing-card featured tilt-effect">
+                <div class="badge">Most Popular</div>
+                <h3>Standard</h3>
+                <div class="price">$40<span>/video</span></div>
+                <ul>
+                    <li>Up to 10 minutes</li>
+                    <li>Retention-focused pacing</li>
+                    <li>Color grading &amp; LUTs</li>
+                    <li>Sound design &amp; SFX</li>
+                    <li>3-day delivery</li>
+                </ul>
+                <a href="https://wa.me/8801823642036" class="btn-pricing" target="_blank" rel="noopener">Book This</a>
+            </div>
+            <div class="pricing-card tilt-effect">
+                <h3>Custom</h3>
+                <div class="price">Let's Talk</div>
+                <ul>
+                    <li>Any duration</li>
+                    <li>VFX &amp; compositing</li>
+                    <li>Full color correction</li>
+                    <li>Unlimited revisions</li>
+                    <li>Timeline by scope</li>
+                </ul>
+                <a href="https://wa.me/8801823642036" class="btn-pricing" target="_blank" rel="noopener">Discuss Project</a>
+            </div>
+        </div>
+        <p class="pricing-note">New client offer: your first edit includes one free round of revisions beyond what's listed above.</p>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact">
+        <h2 class="contact-cta">Let's <span>Talk.</span></h2>
+        <p class="contact-intro">
+            I'm actively taking on early client work. If you need fast, focused short-form edits — or just want to see a sample first — reach out directly.
+        </p>
+        <div class="magnetic-wrap">
+            <a href="mailto:shajalalhossainsohan@gmail.com" class="contact-btn">Get In Touch</a>
+        </div>
+        <div class="direct-contact">
+            <div class="contact-item">
+                <span class="contact-label">Email</span>
+                <a href="mailto:shajalalhossainsohan@gmail.com">shajalalhossainsohan@gmail.com</a>
+            </div>
+            <div class="contact-item">
+                <span class="contact-label">WhatsApp / Call</span>
+                <a href="https://wa.me/8801823642036" target="_blank" rel="noopener">+8801823642036</a>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p style="font-size: 0.82rem;">© 2026 Shajalal Hossain Sohan. All rights reserved.</p>
+        <div class="footer-socials">
+            <a href="mailto:shajalalhossainsohan@gmail.com">Email</a>
+            <a href="https://wa.me/8801823642036" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+    </footer>
+
+    <script>
+        // ===== Real 3D animated hero (Three.js) =====
+        (function init3D() {
+            if (typeof THREE === 'undefined') { return; }
+            var canvas = document.getElementById('hero-canvas');
+            if (!canvas) return;
+            var home = document.getElementById('home');
+
+            var renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(home.clientWidth, home.clientHeight);
+
+            var scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x08080c, 0.0016);
+
+            var camera = new THREE.PerspectiveCamera(60, home.clientWidth / home.clientHeight, 0.1, 100);
+            camera.position.z = 14;
+
+            var mouse = { x: 0, y: 0 };
+            window.addEventListener('mousemove', function (e) {
+                mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            });
+
+            // Central geometric form (rotating wireframe icosahedron + inner torus)
+            var group = new THREE.Group();
+            scene.add(group);
+
+            var icoGeo = new THREE.IcosahedronGeometry(3.2, 1);
+            var icoMat = new THREE.MeshStandardMaterial({
+                color: 0xff3d00,
+                wireframe: true,
+                roughness: 0.4,
+                metalness: 0.7,
+                emissive: 0x330600
+            });
+            var ico = new THREE.Mesh(icoGeo, icoMat);
+            group.add(ico);
+
+            var torusGeo = new THREE.TorusGeometry(1.6, 0.05, 16, 100);
+            var torusMat = new THREE.MeshBasicMaterial({ color: 0xff7a45 });
+            var torus = new THREE.Mesh(torusGeo, torusMat);
+            torus.rotation.x = Math.PI / 2.6;
+            group.add(torus);
+
+            // Particle field
+            var particlesGeo = new THREE.BufferGeometry();
+            var count = 500;
+            var positions = new Float32Array(count * 3);
+            for (var i = 0; i < count; i++) {
+                positions[i*3] = (Math.random() - 0.5) * 40;
+                positions[i*3+1] = (Math.random() - 0.5) * 30;
+                positions[i*3+2] = (Math.random() - 0.5) * 25;
+            }
+            particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            var particlesMat = new THREE.PointsMaterial({
+                color: 0xff7a45,
+                size: 0.05,
+                transparent: true,
+                opacity: 0.7,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            var particles = new THREE.Points(particlesGeo, particlesMat);
+            scene.add(particles);
+
+            // Lights
+            var light1 = new THREE.PointLight(0xff3d00, 1.4, 60);
+            light1.position.set(8, 6, 8);
+            scene.add(light1);
+            var light2 = new THREE.PointLight(0x2244ff, 0.9, 60);
+            light2.position.set(-8, -4, 6);
+            scene.add(light2);
+            var ambient = new THREE.AmbientLight(0x222222);
+            scene.add(ambient);
+
+            function onResize() {
+                renderer.setSize(home.clientWidth, home.clientHeight);
+                camera.aspect = home.clientWidth / home.clientHeight;
+                camera.updateProjectionMatrix();
+            }
+            window.addEventListener('resize', onResize);
+
+            var clock = new THREE.Clock();
+            function animate() {
+                var t = clock.getElapsedTime();
+                ico.rotation.x = t * 0.18;
+                ico.rotation.y = t * 0.22;
+                torus.rotation.z = t * 0.35;
+                particles.rotation.y = t * 0.03;
+                group.position.x += (mouse.x * 1.6 - group.position.x) * 0.04;
+                group.position.y += (mouse.y * 1.1 - group.position.y) * 0.04;
+                camera.lookAt(group.position);
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            animate();
+        })();
+
+        // ===== GSAP animations =====
+        if (window.gsap && window.ScrollTrigger) {
+            gsap.registerPlugin(ScrollTrigger);
+            gsap.from(".hero-word", { y: 100, opacity: 0, duration: 1, stagger: 0.15, delay: 0.3, ease: "power4.out" });
+            gsap.from(".hero-tag", { y: 30, opacity: 0, duration: 1, delay: 0.2 });
+            gsap.from(".hero-subtitle", { y: 40, opacity: 0, duration: 1, delay: 0.8, ease: "power3.out" });
+            gsap.from(".hero-ctas", { y: 40, opacity: 0, duration: 1, delay: 1.0, ease: "power3.out" });
+
+            gsap.utils.toArray('.section-header').forEach(function(header) {
+                gsap.from(header, { scrollTrigger: { trigger: header, start: "top 85%" }, y: 50, opacity: 0, duration: 1, ease: "power3.out" });
+            });
+            gsap.from(".status-banner", { scrollTrigger: { trigger: ".status-banner", start: "top 85%" }, y: 40, opacity: 0, duration: 0.9, ease: "power3.out" });
+            gsap.utils.toArray('.process-card').forEach(function(card, i) {
+                gsap.from(card, { scrollTrigger: { trigger: card, start: "top 88%" }, y: 60, opacity: 0, duration: 0.8, delay: i * 0.05, ease: "power3.out" });
+            });
+            gsap.utils.toArray('.pricing-card').forEach(function(card) {
+                gsap.from(card, { scrollTrigger: { trigger: card, start: "top 90%" }, y: 80, opacity: 0, duration: 1, ease: "power3.out" });
+            });
+            gsap.from(".stat-item", { scrollTrigger: { trigger: "#stats", start: "top 85%" }, y: 30, opacity: 0, duration: 0.8, stagger: 0.1, ease: "power3.out" });
+
+            gsap.utils.toArray('.counter').forEach(function(counter) {
+                var target = +counter.getAttribute('data-target');
+                gsap.to(counter, {
+                    scrollTrigger: { trigger: counter, start: "top 90%" },
+                    duration: 1.4,
+                    innerText: target,
+                    snap: { innerText: 1 }
+                });
+            });
+
+            gsap.from(".about-image-wrapper", { scrollTrigger: { trigger: "#about", start: "top 70%" }, x: -100, opacity: 0, duration: 1.2, ease: "power3.out" });
+            gsap.from(".about-content h3, .about-content .about-role, .about-content p, .about-content .about-tags", {
+                scrollTrigger: { trigger: "#about", start: "top 65%" },
+                y: 50, opacity: 0, duration: 1, stagger: 0.15, ease: "power3.out"
+            });
+        }
+
+        // ===== Tilt effect =====
+        document.querySelectorAll('.tilt-effect').forEach(function(card) {
+            card.addEventListener('mousemove', function(e) {
+                var rect = card.getBoundingClientRect();
+                var x = e.clientX - rect.left;
+                var y = e.clientY - rect.top;
+                var rx = ((y - rect.height / 2) / (rect.height / 2)) * -8;
+                var ry = ((x - rect.width / 2) / (rect.width / 2)) * 8;
+                card.style.transform = 'perspective(1000px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) scale3d(1.02, 1.02, 1.02)';
+            });
+            card.addEventListener('mouseleave', function() {
+                card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)';
+            });
+        });
+
+        // ===== Scroll progress =====
+        var progressBar = document.getElementById('scroll-progress');
+        window.addEventListener('scroll', function() {
+            var total = document.documentElement.scrollHeight - window.innerHeight;
+            var pos = window.scrollY;
+            progressBar.style.width = (pos / total) * 100 + '%';
+        });
+
+        // ===== Custom cursor =====
+        var cursorDot = document.querySelector('.cursor-dot');
+        var cursorOutline = document.querySelector('.cursor-outline');
+        var cursorActive = false;
+        window.addEventListener('mousemove', function(e) {
+            cursorActive = true;
+            cursorDot.style.left = e.clientX + 'px';
+            cursorDot.style.top = e.clientY + 'px';
+            if (window.gsap) { gsap.to(cursorOutline, { duration: 0.4, left: e.clientX, top: e.clientY, ease: "power2.out" }); }
+        });
+        document.querySelectorAll('a, .process-card, .pricing-card, .about-tag').forEach(function(el) {
+            el.addEventListener('mouseenter', function() { cursorOutline.classList.add('hovered'); });
+            el.addEventListener('mouseleave', function() { cursorOutline.classList.remove('hovered'); });
+        });
+        setTimeout(function() {
+            if (!cursorActive) {
+                document.body.style.cursor = 'auto';
+                cursorDot.style.display = 'none';
+                cursorOutline.style.display = 'none';
+            }
+        }, 1500);
+
+        // ===== Magnetic button =====
+        var magnetic = document.querySelector('.magnetic-wrap');
+        var btn = document.querySelector('.contact-btn');
+        if (magnetic && btn) {
+            magnetic.addEventListener('mousemove', function(e) {
+                var rect = magnetic.getBoundingClientRect();
+                var x = e.clientX - rect.left - rect.width / 2;
+                var y = e.clientY - rect.top - rect.height / 2;
+                if (window.gsap) { gsap.to(btn, { duration: 0.4, x: x * 0.5, y: y * 0.7, ease: "power2.out" }); }
+            });
+            magnetic.addEventListener('mouseleave', function() {
+                if (window.gsap) { gsap.to(btn, { duration: 0.4, x: 0, y: 0, ease: "elastic.out(1, 0.4)" }); }
+            });
+        }
+    </script>
+</body>
+</html>
